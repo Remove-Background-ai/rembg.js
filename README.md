@@ -1,215 +1,147 @@
-# [www.rembg.com](https://www.rembg.com) API wrapper for Node.js
+# [RemBG](https://www.rembg.com) for Node.js
 
-<img src="https://github.com/Remove-Background-ai/rembg.js/blob/main/media/background-remove-preview.png" width="400px"  />
+Remove an image background, get an alpha mask, or [add a ground shadow to a car](#car-shadows) in a single request to [POST /rmbg](https://api.rembg.com/docs#/Background%20Removal/remove_background_rmbg_post).
 
+<img src="https://github.com/Remove-Background-ai/rembg.js/blob/main/media/background-remove-preview.png" alt="Photo before and after background removal" width="400" />
 
-A simple, **FREE** AI background removal tool for **Node.js**. Currently, this is **THE ONLY FREE** library available for personal usage from API. Check out our website at www.rembg.com for more details.
+## Quick start
 
-
-## 🚨 Minimum Node.js Version 🚨
-To use **@remove-background-ai/rembg.js**, you **must** have Node.js **v18.17.0 or higher** installed.
-
-> ⚠️ **WARNING**: Node.js v18 is already out of support. It's **strongly recommended** to use at least **Node.js v20** or higher for better security, performance, and long-term support.
-
-## Requirements
-Get your **FREE** API Key from the https://www.rembg.com/api-usage
-PS: you can still use the API Keys without key but it is very limited
-
-## Installation
+Use Node.js 18.17.0 or later. Get an [API key](https://www.rembg.com/en/api-usage) and set the `API_KEY` environment variable on your server.
 
 ```bash
-npm i --save @remove-background-ai/rembg.js
+npm install @remove-background-ai/rembg.js
 ```
+
+Save this as `remove.mjs`, put `input.jpg` in the same directory and run `node remove.mjs`.
+
+```js
+import { copyFile } from 'node:fs/promises';
+import { rembg } from '@remove-background-ai/rembg.js';
+
+const { outputImagePath, cleanup } = await rembg({
+  apiKey: process.env.API_KEY,
+  inputImage: './input.jpg',
+});
+
+try {
+  await copyFile(outputImagePath, './result.webp');
+} finally {
+  await cleanup();
+}
+```
+
+The default output is a temporary WebP file. Call `cleanup()` after saving or using the file.
+
+## Car shadows
+
+By default, the API adds a ground shadow only when it detects a car. Leave out `options.type` or set it to `'auto'` for mixed uploads. Since **1.4.0**, you can override detection with `options.type`.
+
+### With and without a shadow
+
+Both requests use the same Fiat 500 photo and white background. Change only `type` and compare the area under the tires and front bumper.
+
+<table>
+  <tr>
+    <th width="50%">Plain cutout</th>
+    <th width="50%">Ground shadow</th>
+  </tr>
+  <tr>
+    <td><a href="./example/fiat-500/no-shadow.webp"><img src="./example/fiat-500/no-shadow.webp" alt="Blue Fiat 500 on white without a shadow" /></a></td>
+    <td><a href="./example/fiat-500/with-shadow.webp"><img src="./example/fiat-500/with-shadow.webp" alt="Blue Fiat 500 on white with a soft shadow beneath the tires and front bumper" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><code>type: 'product'</code></td>
+    <td align="center"><code>type: 'car'</code></td>
+  </tr>
+</table>
+
+Use `'car'` to force a car shadow and `'product'` to skip it, even for a car. The `'person'` and `'animal'` hints also skip shadows. With `returnMask: true`, the API always returns a shadow-free alpha mask.
+
+### Sunset orange in one request
+
+Set `type: 'car'` and `bg_color: '#FF8A4C'` to place the car and its shadow on a solid sunset-orange background.
+
+<table>
+  <tr>
+    <th width="50%">Original photo</th>
+    <th width="50%">Shadow on sunset orange</th>
+  </tr>
+  <tr>
+    <td><a href="./example/fiat-500/fiat-500.jpg"><img src="./example/fiat-500/fiat-500.jpg" alt="Original blue Fiat 500 parked in front of other cars" /></a></td>
+    <td><a href="./example/fiat-500/sunset-orange.webp"><img src="./example/fiat-500/sunset-orange.webp" alt="Blue Fiat 500 with a ground shadow on a sunset-orange background" /></a></td>
+  </tr>
+</table>
+
+```js
+import { rembg } from '@remove-background-ai/rembg.js';
+
+const { base64Image } = await rembg({
+  apiKey: process.env.API_KEY,
+  inputImage: './fiat-500.jpg',
+  options: {
+    type: 'car',
+    bg_color: '#FF8A4C',
+    format: 'webp',
+    w: 1200,
+    returnBase64: true,
+  },
+});
+```
+
+[Download the original photo](./example/fiat-500/fiat-500.jpg) to run this snippet. The [Fiat 500 photograph by Hatsukari715](https://commons.wikimedia.org/wiki/File:2008_Fiat_500_01.JPG) is in the public domain. The three processed images are direct API responses.
+
+### Run all three examples
+
+After installing the package and setting `API_KEY`, run the [comparison script](./example/example_car_shadow.mjs) from your project directory. It uses the bundled photo, makes **three API requests**, and saves the results in `./rembg-results/`. You can also pass your own photo path as the last argument.
+
+```bash
+node node_modules/@remove-background-ai/rembg.js/example/example_car_shadow.mjs
+```
+
+From a source checkout, run `npm run build` followed by `node example/example_car_shadow.mjs`.
+
+## Input and output
+
+`inputImage` accepts a file path, a Node.js `Buffer`, or an object such as `{ base64: encodedImage }`. The Base64 input can be a raw string or a data URL.
+
+For transparency, choose WebP or PNG and omit `bg_color`. JPEG uses a white background unless you set a color. For example, `{ format: 'jpeg', bg_color: '#E8ECF0' }` places the subject and any generated shadow on a light gray background. BMP output is also supported.
+
+With `returnBase64: true`, the SDK converts the binary response to a data URL such as `data:image/webp;base64,...`. The MIME type follows the response format. This mode returns `{ base64Image }` and creates no temporary file.
 
 ## API reference
-| Parameter                 | Type(s)                                          | Required | Default | Notes                                                  |
-| ------------------------- | ------------------------------------------------ | -------- | ------- | ------------------------------------------------------ |
-| **apiKey**                | `string`                                         | ✔︎       | —       | Rembg API key (free tier available).                   |
-| **inputImage**            | `string` <br> `Buffer` <br> `{ base64: string }` | ✔︎       | —       | Image path, buffer or base-64 wrapper. ([npm][1])      |
-| **onDownloadProgress**    | `(AxiosProgressEvent)=>void`                     | –        | —       | Called repeatedly while result is streamed. ([npm][1]) |
-| **onUploadProgress**      | `(AxiosProgressEvent)=>void`                     | –        | —       | Called repeatedly while upload is streamed. ([npm][1]) |
-| **options.format**        | `webp (default)`  <br> `png`                     | –        | `webp`  | Encoding format, by default server returns WEBP image. | Format. ([npm][1])        |
-| **options.returnBase64**  | `boolean`                                        | –        | `false` | Return base-64 instead of temp file. ([npm][1])        |
-| **options.returnMask**    | `boolean`                                        | –        | `false` | Return alpha-mask image only. ([npm][1])               |
-| **options.w**             | `number`                                         | –        | —       | Target width (keeps aspect). ([npm][1])                |
-| **options.h**             | `number`                                         | –        | —       | Target height (keeps aspect). ([npm][1])               |
-| **options.exact\_resize** | `boolean`                                        | –        | `false` | Force exact `w × h` (can distort). ([npm][1])          |
-| **options.angle**         | `number`                                         | –        | —       | Rotation angle in degrees. ([npm][1])                  |
-| **options.expand**        | `boolean`                                        | –        | `true`  | Add padding so rotated images aren't cropped. ([npm][1]) |
-| **options.bg\_color**     | `string`                                         | –        | —       | Optional solid background color in hex (e.g. #FFFFFFFF) or named color (e.g. "red", "blue"). ([npm][1]) |
 
-[1]: https://www.npmjs.com/package/%40remove-background-ai/rembg.js "@remove-background-ai/rembg.js - npm"
+Only `apiKey` and `inputImage` are required. TypeScript users can import the `RembgOptions` type for the optional `options` object.
 
-## Library
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `apiKey` | Required | RemBG API key. |
+| `inputImage` | Required | File path, buffer or `{ base64: string }`. |
+| `onUploadProgress` | `console.log` | Optional callback receiving an Axios upload progress event. |
+| `onDownloadProgress` | `console.log` | Optional callback receiving an Axios download progress event. |
+| `options.type` | `auto` | Subject hint. Supports `auto`, `car`, `person`, `product` and `animal`. |
+| `options.format` | `webp` | `webp`, `png`, `jpeg` or `bmp`. Uppercase values also work. |
+| `options.returnBase64` | `false` | Return the image as a Base64 data URL. |
+| `options.returnMask` | `false` | Send `mask=true` to return only the alpha mask, with no background or shadow. |
+| `options.w` | `0` | Target width in pixels. Zero leaves width unspecified. |
+| `options.h` | `0` | Target height in pixels. Zero leaves height unspecified. |
+| `options.exact_resize` | `false` | Force the exact width and height. This can change the aspect ratio. |
+| `options.angle` | `0` | Rotate the result in degrees. |
+| `options.expand` | `true` | Expand the canvas to fit the rotated image. |
+| `options.bg_color` | Omitted | Background color in hex, for example `#FFFFFF`. Omit for masks. |
 
-inputImage can be one of these:
-`string | Buffer | { base64: string };`
+## Alpha mask example
 
-```typescript
-// script.mjs file
+```js
+import { readFile } from 'node:fs/promises';
+import { rembg } from '@remove-background-ai/rembg.js';
 
-import  { rembg } from '@remove-background-ai/rembg.js';
-import dotenv from 'dotenv';
-// Load environment variables from .env file
-dotenv.config();
-
-// API_KEY will be loaded from the .env file
-const API_KEY = process.env.API_KEY;
-
-// log upload and download progress
-const onDownloadProgress = console.log;
-const onUploadProgress = console.log;
-
-rembg({
-    apiKey: API_KEY,
-    inputImage: './input.png',
-    onDownloadProgress,
-    onUploadProgress
-}).then(({ outputImagePath, cleanup }) => {
-    console.log(`✅🎉 background removed and saved under path=${outputImagePath}`);
-    // if called, it will cleanup (remove from disk) your removed background image
-    // cleanup();
+const { base64Image } = await rembg({
+  apiKey: process.env.API_KEY,
+  inputImage: await readFile('./input.jpg'),
+  options: { returnMask: true, returnBase64: true, format: 'png', w: 800 },
 });
 ```
 
+![Example alpha mask](https://github.com/Remove-Background-ai/rembg.js/blob/main/media/generated_mask.png)
 
-## Base64 return type example
-
-if you wish to return a Base64 instead of temporary URL you can use retrunBase64 parameter:
-
-```typescript
-import { rembg } from '../dist/index.js';
-import dotenv from 'dotenv';
-// Load environment variables from .env file
-dotenv.config();
-
-// API_KEY will be loaded from the .env file
-const API_KEY = process.env.API_KEY;
-// log upload and download progress
-const onDownloadProgress = console.log;
-const onUploadProgress = console.log;
-
-rembg({
-    apiKey: API_KEY,
-    inputImage: './input.png',
-    onDownloadProgress,
-    onUploadProgress,
-    options: {
-        returnBase64: true
-        format: 'png' // or webp
-    }
-}).then(({ base64Image }) => {
-    console.log(`✅🎉 background removed ${base64Image}`);
-});
-```
-
-## Input Image as Base64 or Buffer
-
-Since version 1.1.8, the rembg function can accept an input image as a Buffer or Base64 object. Below is a quick demonstration:
-
-```typescript
-import { rembg } from '../dist/index.js';
-import dotenv from 'dotenv';
-// Load environment variables from .env file
-dotenv.config();
-
-const base64Input = 'data:image/png;base64,/9j/4AAQSkZJRgABAQEASABIAAD/.....etc'
-// API_KEY will be loaded from the .env file
-const API_KEY = process.env.API_KEY;
-// log upload and download progress
-const onDownloadProgress = console.log;
-const onUploadProgress = console.log;
-
-rembg({
-    apiKey: API_KEY,
-    inputImage: {base64: base64Input}, // or simply an imageBuffer
-    onDownloadProgress,
-    onUploadProgress,
-    options: {
-        returnBase64: true
-    }
-}).then(({ base64Image }) => {
-    console.log(`✅🎉 background removed ${base64Image}`);
-});
-```
-
-## Usage of `returnMask` flag
-
-The library provides an option to return a mask of the image instead of the processed image. This is controlled by the `returnMask` parameter.
-When set to `true`, the function returns a mask. By default (if omitted), this parameter is set to `false`.
-
-### Code Snippet
-
-```typescript
-rembg({
-    apiKey: API_KEY,
-    inputImage: './input.jpg',
-    onDownloadProgress,
-    onUploadProgress,
-    options: {
-        returnMask: true, // <----- Set to true to get the mask of the image
-        returnBase64: true // Set to true to receive the result as a Base64 string
-    }
-
-}).then(({ base64Image }) => {
-    console.log(`✅🎉 Mask retrieved: ${base64Image}`);
-});
-```
-
-Below is the generated mask image using the `rembg` function with the mask option enabled:
-
-![Generated Mask](media/generated_mask.png)
-
-This image demonstrates the result of the mask generation process. The mask typically highlights the main subject of the image with the background removed or made transparent.
-
-This is very useful to work with `Stable Diffusion` for perfect area of inpainting, for example.
-
-
-## Remove Background and Resize
-
-
-### Code Snippet
-
-```typescript
-rembg({
-    apiKey: API_KEY,
-    inputImage: './input.jpg',
-    onDownloadProgress,
-    onUploadProgress,
-    options: {
-        w: 1000,
-        h: 760 // When both `w` and `h` are provided, RemBG will find the best dimensions that fit within the requested width and height while preserving the aspect ratio.
-            // If you want to guarantee the exact size, set `exact_resize: true`.
-        // exact_resize: true !!! be careful it can cause distortion !!!
-    }
-
-}).then(({ base64Image }) => {
-    console.log(`✅🎉 Mask retrieved: ${base64Image}`);
-});
-```
-
-## Image Processing with New Parameters
-
-The library now supports advanced image processing options including rotation, padding, and background color customization:
-
-### Code Snippet
-
-```typescript
-rembg({
-    apiKey: API_KEY,
-    inputImage: './input.jpg',
-    onDownloadProgress,
-    onUploadProgress,
-    options: {
-        w: 800,
-        h: 600,
-        format: "WEBP",
-        angle: 90,                    // Rotate image 90 degrees
-        expand: true,                 // Add padding so rotated images aren't cropped
-        bg_color: "blue"              // Set background color (hex: "#FF5733" or named: "blue")
-    }
-}).then(({ outputImagePath, cleanup }) => {
-    console.log(`✅🎉 Background removed with rotation and custom background: ${outputImagePath}`);
-    cleanup();
-});
-```
+Find more examples in the [example directory](https://github.com/Remove-Background-ai/rembg.js/tree/main/example).

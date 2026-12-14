@@ -1,8 +1,8 @@
 import axios from "axios";
 import MockAdapter from 'axios-mock-adapter';
 import * as tmp from 'tmp-promise';
-const FormData = require('form-data');
-const { rembg } = require('./../index');
+import FormData from 'form-data';
+import { rembg, RembgOptions } from '../index';
 
 const mockAxios = new MockAdapter(axios);
 
@@ -29,7 +29,7 @@ describe('rembg', () => {
     })).rejects.toThrowError('⚠️⚠️⚠️ WARNING ⚠️⚠️⚠️: API key not provided, trials will be very limited.');
   });
 
-  it('should return base64 image if returnBase64 is true', async () => {
+  it('defaults to a WebP data URL when there is no response content type', async () => {
     // Mock the axios request
     const axiosMock = jest.spyOn(axios, 'request').mockResolvedValueOnce({
       data: Buffer.from('image data'),
@@ -44,7 +44,7 @@ describe('rembg', () => {
     });
 
     expect(result).toEqual({
-      base64Image: 'data:image/png;base64,aW1hZ2UgZGF0YQ==',
+      base64Image: 'data:image/webp;base64,aW1hZ2UgZGF0YQ==',
     });
 
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -320,34 +320,62 @@ describe('rembg', () => {
   it('should throw an error for invalid input type', async () => {
     await expect(rembg({
       apiKey: 'your-api-key',
-      inputImage: 123, // Invalid input type
+      // @ts-expect-error Check invalid JavaScript input at runtime.
+      inputImage: 123,
     })).rejects.toThrowError('Invalid input type. Must be a file path, Buffer, or an object with a base64 property.');
   });
 
-  // Update existing tests to use 'input' instead of 'inputImage'
-  it('should return base64 image if returnBase64 is true', async () => {
-    const axiosMock = jest.spyOn(axios, 'request').mockResolvedValueOnce({
-      data: Buffer.from('image data'),
+  describe('Subject hints and output formats', () => {
+    const input = { apiKey: 'test-key', inputImage: Buffer.from('input') };
+
+    afterEach(() => { jest.restoreAllMocks(); });
+
+    async function capture(options?: RembgOptions) {
+      const request = jest.spyOn(axios, 'request').mockResolvedValueOnce({ data: Buffer.from('image data') });
+      const result = await rembg({ ...input, options });
+      const form = request.mock.calls[0][0].data;
+      if (!(form instanceof FormData)) throw new Error('Expected multipart form data');
+      return { result, body: form.getBuffer().toString() };
+    }
+
+    it('leaves detection and format selection to the server by default', async () => {
+      const { body } = await capture();
+      expect(body).not.toContain('name="type"');
+      expect(body).not.toContain('name="format"');
+      expect(body).not.toContain('name="shadow"');
     });
 
-    const result = await rembg({
-      apiKey: 'your-api-key',
-      inputImage: 'path/to/image.png',
-      options: {
-        returnBase64: true,
-      },
+    it.each(['auto', 'car', 'person', 'product', 'animal'] as const)(
+      'sends type=%s as a multipart field', async (type) => {
+        const { body } = await capture({ type });
+        expect(body).toContain(`name="type"\r\n\r\n${type}\r\n`);
+      }
+    );
 
+    it('preserves the mask request even with an explicit car hint', async () => {
+      const { body } = await capture({ type: 'car', returnMask: true });
+      expect(body).toContain('name="mask"\r\n\r\ntrue\r\n');
     });
 
-    expect(result).toEqual({
-      base64Image: 'data:image/png;base64,aW1hZ2UgZGF0YQ==',
+    it.each(['webp', 'WEBP', 'png', 'PNG', 'jpeg', 'JPEG', 'bmp', 'BMP'] as const)(
+      'sends %s and uses that MIME type when the header is missing', async (format) => {
+        const { body, result } = await capture({ format, returnBase64: true });
+        expect(body).toContain(`name="format"\r\n\r\n${format}\r\n`);
+        expect(body).not.toContain('name="return_base64"');
+        expect(result.base64Image).toBe(`data:image/${format.toLowerCase()};base64,aW1hZ2UgZGF0YQ==`);
+      }
+    );
+
+    it('uses the response MIME type for both the data URL and the file extension', async () => {
+      jest.spyOn(axios, 'request').mockResolvedValue({
+        headers: { 'content-type': 'image/jpeg; charset=binary' },
+        data: Buffer.from('image data'),
+      });
+      const result = await rembg({ ...input, options: { format: 'png', returnBase64: true } });
+      expect(result.base64Image).toBe('data:image/jpeg;base64,aW1hZ2UgZGF0YQ==');
+      await rembg(input);
+      expect(tmp.file).toHaveBeenCalledWith(expect.objectContaining({ postfix: '.jpeg' }));
     });
-
-    expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
-      responseType: 'arraybuffer',
-    }));
-
-    axiosMock.mockRestore();
   });
 
   // Tests for new parameters: angle, expand, bg_color
