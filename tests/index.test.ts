@@ -325,7 +325,7 @@ describe('rembg', () => {
     })).rejects.toThrowError('Invalid input type. Must be a file path, Buffer, or an object with a base64 property.');
   });
 
-  describe('Subject hints and output formats', () => {
+  describe('Subject hints, shadows and output formats', () => {
     const input = { apiKey: 'test-key', inputImage: Buffer.from('input') };
 
     afterEach(() => { jest.restoreAllMocks(); });
@@ -342,7 +342,7 @@ describe('rembg', () => {
       const { body } = await capture();
       expect(body).not.toContain('name="type"');
       expect(body).not.toContain('name="format"');
-      expect(body).not.toContain('name="shadow"');
+      expect(body).not.toMatch(/name="(?:legacy_)?shadow/);
     });
 
     it.each(['auto', 'car', 'person', 'product', 'animal'] as const)(
@@ -352,8 +352,52 @@ describe('rembg', () => {
       }
     );
 
-    it('preserves the mask request even with an explicit car hint', async () => {
-      const { body } = await capture({ type: 'car', returnMask: true });
+    it('sends numeric lighting controls without changing the product hint', async () => {
+      const { body } = await capture({
+        type: 'product', shadow: true, shadow_direction: 0, shadow_elevation: 60,
+        shadow_softness: 3.5, shadow_opacity: 0, legacy_shadow: false,
+      });
+      expect(body).toContain('name="type"\r\n\r\nproduct\r\n');
+      expect(body).toContain('name="shadow"\r\n\r\ntrue\r\n');
+      expect(body).toContain('name="shadow_direction"\r\n\r\n0\r\n');
+      expect(body).toContain('name="shadow_elevation"\r\n\r\n60\r\n');
+      expect(body).toContain('name="shadow_softness"\r\n\r\n3.5\r\n');
+      expect(body).toContain('name="shadow_opacity"\r\n\r\n0\r\n');
+      expect(body).toContain('name="legacy_shadow"\r\n\r\nfalse\r\n');
+    });
+
+    it('allows disabling an automatic car shadow', async () => {
+      const { body } = await capture({ type: 'car', shadow: false });
+      expect(body).toContain('name="shadow"\r\n\r\nfalse\r\n');
+      expect(body).not.toContain('name="shadow_');
+    });
+
+    it('can select the legacy car model without forcing detection or shadow defaults', async () => {
+      const { body } = await capture({ legacy_shadow: true });
+      expect(body).toContain('name="legacy_shadow"\r\n\r\ntrue\r\n');
+      expect(body).not.toContain('name="type"');
+      expect(body).not.toContain('name="shadow');
+    });
+
+    it('leaves other settings to the server for partial overrides', async () => {
+      const { body } = await capture({ shadow_opacity: 125, shadow_elevation: undefined });
+      expect(body).toContain('name="shadow_opacity"\r\n\r\n125\r\n');
+      expect(body).not.toContain('name="shadow"');
+      expect(body).not.toContain('name="shadow_elevation"');
+      expect(body).not.toContain('name="legacy_shadow"');
+    });
+
+    it('supports named light, length and softness presets', async () => {
+      const { body } = await capture({
+        shadow: true, shadow_light: 'front-left', shadow_length: 'long', shadow_softness: 'soft',
+      });
+      expect(body).toContain('name="shadow_light"\r\n\r\nfront-left\r\n');
+      expect(body).toContain('name="shadow_length"\r\n\r\nlong\r\n');
+      expect(body).toContain('name="shadow_softness"\r\n\r\nsoft\r\n');
+    });
+
+    it('preserves the mask request even with explicit shadow settings', async () => {
+      const { body } = await capture({ type: 'car', shadow: true, returnMask: true });
       expect(body).toContain('name="mask"\r\n\r\ntrue\r\n');
     });
 

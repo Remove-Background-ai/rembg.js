@@ -5,11 +5,31 @@ import { file as tmpFile } from 'tmp-promise';
 import { Buffer } from 'buffer';
 
 const FORMATS = ['webp', 'png', 'jpeg', 'bmp'] as const;
+const SHADOW_FIELDS = [
+  'shadow', 'shadow_direction', 'shadow_elevation', 'shadow_softness', 'shadow_opacity',
+  'legacy_shadow', 'shadow_light', 'shadow_length',
+] as const;
 type Format = typeof FORMATS[number];
 type InputType = string | Buffer | { base64: string };
 export type RembgOptions = {
-  /** Only detected cars get shadows by default. Use 'car' to force a car shadow or 'product' to skip it. */
+  /** Use 'auto' for car detection or 'car' to apply the car settings explicitly. */
   type?: 'auto' | 'car' | 'person' | 'product' | 'animal';
+  /** Omit for automatic car shadows only. Set true for other subjects too, or false to disable shadows. */
+  shadow?: boolean;
+  /** Light direction in degrees, counterclockwise from the right (0–360, default 90). */
+  shadow_direction?: number;
+  /** Degrees above the ground (45–90). Defaults to 85 for cars and 90 for other subjects. */
+  shadow_elevation?: number;
+  /** Light size (2–8, default 5). Non-car subjects also accept named presets. */
+  shadow_softness?: number | 'hard' | 'medium' | 'soft';
+  /** Strength in percent (0–160). Defaults to 80 for cars and 100 for other subjects. */
+  shadow_opacity?: number;
+  /** Use the previous car model, which ignores light and opacity controls. Only affects cars. */
+  legacy_shadow?: boolean;
+  /** Non-car light preset. Numeric direction and elevation take precedence. */
+  shadow_light?: 'front' | 'front-left' | 'front-right' | 'left' | 'right' | 'back' | 'back-left' | 'back-right' | 'top';
+  /** Non-car length preset. Ignored for overhead light or an explicit shadow_elevation. */
+  shadow_length?: 'short' | 'medium' | 'long';
   /** A mask never includes a generated shadow, even with type set to car. */
   returnMask?: boolean;
   returnBase64?: boolean;
@@ -31,7 +51,15 @@ export type RembgOptions = {
  * @param onUploadProgress - A callback function to handle upload progress events. Defaults to console.log.
  * @param onDownloadProgress - A callback function to handle download progress events. Defaults to console.log.
  * @param options - Optional image processing and output settings.
- * @param options.type - Defaults to auto. Only detected cars get shadows. Use car to force a car shadow, or product, person or animal to skip it.
+ * @param options.type - Subject hint. Defaults to auto detection.
+ * @param options.shadow - Enable shadows for all subjects, disable them, or omit for cars only.
+ * @param options.shadow_direction - Light direction in degrees (0–360).
+ * @param options.shadow_elevation - Light elevation in degrees (45–90).
+ * @param options.shadow_softness - Light size (2–8) or a non-car preset.
+ * @param options.shadow_opacity - Shadow strength in percent (0–160).
+ * @param options.legacy_shadow - Select the previous car model for cars only.
+ * @param options.shadow_light - Non-car light position preset.
+ * @param options.shadow_length - Non-car shadow length preset.
  * @param options.returnMask - If true, returns only the alpha mask, without a shadow.
  * @param options.returnBase64 - If true, returns the output image as a Base64 data URL.
  * @param options.w - The width of the output image.
@@ -109,6 +137,12 @@ export const rembg = async ({
   data.append('mask', returnMask.toString());
   if (type !== undefined) {
     data.append('type', type);
+  }
+
+  // The API selects defaults after detection. Preserve explicit false and zero overrides.
+  for (const field of SHADOW_FIELDS) {
+    const value = options?.[field];
+    if (value !== undefined) data.append(field, String(value));
   }
 
   if (angle !== undefined) {
