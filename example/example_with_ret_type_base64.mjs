@@ -1,5 +1,6 @@
 import { rembg } from '../dist/index.js';
 import dotenv from 'dotenv';
+import { readFileSync } from 'fs';
 // Load environment variables from .env file
 dotenv.config();
 
@@ -11,7 +12,7 @@ const onUploadProgress = console.log;
 
 rembg({
     apiKey: API_KEY,
-    inputImage: './input.jpg',
+    inputImage: readFileSync('./input.jpg'),
     onDownloadProgress,
     onUploadProgress,
     options: {

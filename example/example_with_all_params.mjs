@@ -1,13 +1,13 @@
-import { copyFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { rembg } from '../dist/index.js';
 import 'dotenv/config';
 
-const { outputImagePath, cleanup } = await rembg({
+const { image, format } = await rembg({
     apiKey: process.env.API_KEY,
-    inputImage: './input.jpg',
+    inputImage: await readFile('./input.jpg'),
     options: {
-        type: 'auto',              // Detect cars automatically
-        shadow: true,              // Omit for cars only, or set false to disable all shadows
+        type: 'auto',              // Subject category; auto detects cars
+        shadow: true,              // Omitted: cars only; true: all supported subjects; false: none
         shadow_direction: 120,     // Degrees from 0 to 360
         shadow_elevation: 60,      // Degrees from 45 to 90
         shadow_softness: 4.5,      // Light size from 2 to 8
@@ -15,7 +15,7 @@ const { outputImagePath, cleanup } = await rembg({
         legacy_shadow: false,      // Set true to use the previous model for cars only
         format: 'PNG',             // WEBP (default), PNG, JPEG or BMP
         returnMask: false,         // true returns a mask with no shadow
-        returnBase64: false,       // true returns a data URL instead of a file
+        returnBase64: false,       // true returns a data URL instead of the image bytes
         w: 800,
         h: 600,
         exact_resize: false,       // Preserve the aspect ratio
@@ -27,9 +27,6 @@ const { outputImagePath, cleanup } = await rembg({
     onDownloadProgress: console.log,
 });
 
-try {
-    await copyFile(outputImagePath, './result.png');
-    console.log('Saved result.png');
-} finally {
-    await cleanup();
-}
+// format is the one the API returned, in lowercase: png here.
+await writeFile(`./result.${format}`, image);
+console.log(`Saved result.${format}`);

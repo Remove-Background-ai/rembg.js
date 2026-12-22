@@ -1,5 +1,6 @@
 import { rembg } from '../dist/index.js';
 import dotenv from 'dotenv';
+import { readFileSync, writeFileSync } from 'fs';
 // Load environment variables from .env file
 dotenv.config();
 
@@ -11,7 +12,7 @@ const onUploadProgress = console.log;
 
 rembg({
     apiKey: API_KEY,
-    inputImage: './input.jpg',
+    inputImage: readFileSync('./input.jpg'),
     options: {
         format: "png" // by default it is a WEBP! because it works for most people!
         //returnBase64: true,
@@ -22,9 +23,8 @@ rembg({
     },
     onDownloadProgress,
     onUploadProgress
-}).then(({ outputImagePath, cleanup }) => {
-    // console.log(`✅🎉 background removed and saved under path=${outputImagePath}`);
-    console.log(`✅🎉 background is removed and it is saved under this path=${outputImagePath}`);
-    // if called, it will cleanup your removed background image
-    cleanup();
+}).then(({ image, format }) => {
+    // The image comes back in memory; nothing is written until you save it.
+    writeFileSync(`result.${format}`, image);
+    console.log(`✅🎉 background is removed and it is saved under this path=result.${format}`);
 });

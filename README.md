@@ -15,22 +15,20 @@ npm install @remove-background-ai/rembg.js
 Save this as `remove.mjs`, put `input.jpg` in the same directory and run `node remove.mjs`.
 
 ```js
-import { copyFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { rembg } from '@remove-background-ai/rembg.js';
 
-const { outputImagePath, cleanup } = await rembg({
+const { image, format } = await rembg({
   apiKey: process.env.API_KEY,
-  inputImage: './input.jpg',
+  inputImage: await readFile('./input.jpg'),
 });
 
-try {
-  await copyFile(outputImagePath, './result.webp');
-} finally {
-  await cleanup();
-}
+await writeFile(`./result.${format}`, image); // result.webp
 ```
 
-The default output is a temporary WebP file. Call `cleanup()` after saving or using the file.
+You pass the image bytes and get the result back in memory: `image` is a `Buffer` and `format` is
+`webp` by default. The SDK never reads or writes files, so you decide where the result goes, or
+whether it goes to disk at all (an upload, a database, an HTTP response).
 
 ## Ground shadows
 
@@ -38,7 +36,7 @@ The default output is a temporary WebP file. Call `cleanup()` after saving or us
 
 With **shadowNet V5**, you can move the light a full 360° around a product. Lower the light to stretch the shadow, raise it for a tighter contact shadow, or fine-tune the softness and opacity independently.
 
-Set `type: 'product'` and `shadow: true` to get started. The gallery shows just a few of the possible combinations. Each row keeps the same cutout and varies only the light direction and elevation. Select any image to see it at full size.
+Set `shadow: true` to get started. The gallery shows just a few of the possible combinations. Each row keeps the same cutout and varies only the light direction and elevation. Select any image to see it at full size.
 
 <table>
   <tr>
@@ -68,13 +66,13 @@ We ran **shadowNet V5** locally on AI-generated product cutouts. All nine exampl
 The first column uses the settings below. Change `shadow_direction` to `150` to move the shadow to the right, or raise `shadow_elevation` to `90` for a short shadow under the product.
 
 ```js
+import { readFile } from 'node:fs/promises';
 import { rembg } from '@remove-background-ai/rembg.js';
 
 const { base64Image } = await rembg({
   apiKey: process.env.API_KEY,
-  inputImage: './product.png',
+  inputImage: await readFile('./product.png'),
   options: {
-    type: 'product',
     shadow: true,
     shadow_direction: 30,
     shadow_elevation: 60,
@@ -88,7 +86,15 @@ const { base64Image } = await rembg({
 
 ### Shadow defaults
 
-The API adds a shadow to cars automatically. Leave out `type` for automatic detection or set `type: 'car'` to apply the car settings explicitly. For other subjects, set `shadow: true`. Use `shadow: false` for a plain cutout of any subject. Masks never include shadows.
+`type` specifies the subject category.
+
+`shadow` controls whether a ground shadow is generated.
+
+- Omitted — shadows are enabled for cars only.
+- `true` — enables shadows for all supported subjects.
+- `false` — disables shadows for all subjects.
+
+`mask=true` (`returnMask: true`) always returns a shadow-free alpha mask.
 
 Starting with **1.5.0**, you can adjust the light and opacity independently. The SDK sends only the settings you supply. The API selects the remaining defaults after identifying the subject.
 
@@ -99,11 +105,11 @@ Starting with **1.5.0**, you can adjust the light and opacity independently. The
 
 Use numbers without degree or percent signs.
 
-Non-car subjects cut off by the bottom edge of the photo get no ground shadow. For a preset, try `{ shadow: true, shadow_light: 'front-left', shadow_length: 'long', shadow_softness: 'soft' }`. Numeric direction and elevation override the corresponding presets.
+Non-car subjects cut off by the bottom edge of the photo get no ground shadow.
 
 ## Car shadows
 
-Cars use **shadowNet V5** by default. To use the previous car model, pass `{ type: 'car', legacy_shadow: true }` as `options`. The previous model ignores lighting and opacity controls. With `type: 'auto'`, the legacy option applies only to detected cars.
+Cars use **shadowNet V5** by default. To use the previous car model, pass `{ legacy_shadow: true }` as `options`. It applies only to cars and ignores lighting and opacity controls.
 
 ### With and without a shadow
 
@@ -140,11 +146,12 @@ Set `type: 'car'` and `bg_color: '#FF8A4C'` to place the car and its shadow on a
 </table>
 
 ```js
+import { readFile } from 'node:fs/promises';
 import { rembg } from '@remove-background-ai/rembg.js';
 
 const { base64Image } = await rembg({
   apiKey: process.env.API_KEY,
-  inputImage: './fiat-500.jpg',
+  inputImage: await readFile('./fiat-500.jpg'),
   options: {
     type: 'car',
     bg_color: '#FF8A4C',
@@ -169,11 +176,22 @@ From a source checkout, run `npm run build` followed by `node example/example_ca
 
 ## Input and output
 
-`inputImage` accepts a file path, a Node.js `Buffer`, or an object such as `{ base64: encodedImage }`. The Base64 input can be a raw string or a data URL.
+`inputImage` accepts a Node.js `Buffer` or an object such as `{ base64: encodedImage }`. The Base64 input can be a raw string or a data URL. To process a file, read it first with `readFile`.
+
+The result is `{ image, format }`: the processed image as a `Buffer` and the format the API returned, in lowercase (`webp`, `png`, `jpeg` or `bmp`), ready to use as a file extension.
 
 For transparency, choose WebP or PNG and omit `bg_color`. JPEG uses a white background unless you set a color. For example, `{ format: 'jpeg', bg_color: '#E8ECF0' }` places the subject and any generated shadow on a light gray background. BMP output is also supported.
 
-With `returnBase64: true`, the SDK converts the binary response to a data URL such as `data:image/webp;base64,...`. The MIME type follows the response format. This mode returns `{ base64Image }` and creates no temporary file.
+With `returnBase64: true`, the SDK converts the binary response to a data URL such as `data:image/webp;base64,...`. The MIME type follows the response format. This mode returns `{ base64Image }` instead.
+
+### Upgrading from 1.x
+
+Version 2 no longer touches the file system: it creates no temporary files, so there is nothing to clean up. The call and every option are unchanged. Two things move to your code:
+
+- **Input:** pass the bytes instead of a path: `inputImage: await readFile('./input.jpg')`. A path now throws an error saying so.
+- **Output:** save the returned image instead of copying a temporary file: replace `outputImagePath` and `cleanup()` with ``await writeFile(`result.${format}`, image)``.
+
+`returnBase64: true` works exactly as before.
 
 ## API reference
 
@@ -182,21 +200,19 @@ Only `apiKey` and `inputImage` are required. TypeScript users can import the `Re
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `apiKey` | Required | RemBG API key. |
-| `inputImage` | Required | File path, buffer or `{ base64: string }`. |
+| `inputImage` | Required | Image bytes: a `Buffer` or `{ base64: string }`. |
 | `onUploadProgress` | `console.log` | Optional callback receiving an Axios upload progress event. |
 | `onDownloadProgress` | `console.log` | Optional callback receiving an Axios download progress event. |
-| `options.type` | `auto` | Subject hint. Supports `auto`, `car`, `person`, `product` and `animal`. |
-| `options.shadow` | Cars only | Set `true` for other subjects too or `false` to disable shadows. |
-| `options.shadow_direction` | 90 | Light direction from 0 to 360° counterclockwise from the right. |
-| `options.shadow_elevation` | 85 for cars, 90 otherwise | Angle above the ground from 45 to 90°. |
-| `options.shadow_softness` | 5 | Light size from 2 to 8. Higher values soften the edges. Non-car presets `hard`, `medium` and `soft` correspond to 2, 5 and 8. |
-| `options.shadow_opacity` | 80 for cars, 100 otherwise | Strength from 0 to 160%. Values above 100 darken the shadow. |
-| `options.legacy_shadow` | `false` | Use the previous car model for cars only. |
-| `options.shadow_light` | Omitted | Non-car preset. Use `front`, `front-left`, `front-right`, `left`, `right`, `back`, `back-left`, `back-right` or `top`. |
-| `options.shadow_length` | Omitted | Non-car preset. Use `short` (85°), `medium` (65°) or `long` (45°). Ignored with `shadow_light: 'top'` or an explicit elevation. |
+| `options.type` | `auto` | Specifies the subject category: `auto`, `car`, `person`, `product` or `animal`. |
+| `options.shadow` | Cars only | Controls whether a ground shadow is generated. Omitted — shadows are enabled for cars only. `true` — enables shadows for all supported subjects. `false` — disables shadows for all subjects. |
+| `options.shadow_direction` | 90 | Light direction in degrees from 0 to 360, counterclockwise from the right. |
+| `options.shadow_elevation` | 85 for cars, 90 otherwise | Light angle above the ground in degrees from 45 to 90. Lower light casts a longer shadow. |
+| `options.shadow_softness` | 5 | Light size from 2 to 8. Higher values give softer edges. |
+| `options.shadow_opacity` | 80 for cars, 100 otherwise | Shadow strength in percent from 0 to 160. 0 adds no shadow. |
+| `options.legacy_shadow` | `false` | Use the previous car shadow model for cars. It ignores the light settings. |
 | `options.format` | `webp` | `webp`, `png`, `jpeg` or `bmp`. Uppercase values also work. |
-| `options.returnBase64` | `false` | Return the image as a Base64 data URL. |
-| `options.returnMask` | `false` | Send `mask=true` to return only the alpha mask, with no background or shadow. |
+| `options.returnBase64` | `false` | Return `{ base64Image }`, a Base64 data URL, instead of `{ image, format }`. |
+| `options.returnMask` | `false` | Sends `mask=true`, which always returns a shadow-free alpha mask. |
 | `options.w` | `0` | Target width in pixels. Zero leaves width unspecified. |
 | `options.h` | `0` | Target height in pixels. Zero leaves height unspecified. |
 | `options.exact_resize` | `false` | Force the exact width and height. This can change the aspect ratio. |

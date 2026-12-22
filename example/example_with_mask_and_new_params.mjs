@@ -1,5 +1,6 @@
 import { rembg } from '../dist/index.js';
 import dotenv from 'dotenv';
+import { readFileSync, writeFileSync } from 'fs';
 
 // Load environment variables from .env file
 dotenv.config();
@@ -15,7 +16,7 @@ console.log('🚀 Testing mask generation with new parameters...');
 
 rembg({
     apiKey: API_KEY,
-    inputImage: './input.jpg', // Using file path input
+    inputImage: readFileSync('./input.jpg'), // The image bytes
     options: {
         // Basic parameters
         w: 512,                     // Width of output image
@@ -25,7 +26,7 @@ rembg({
         
         // Return type options
         returnMask: true,           // Return alpha matte (mask) instead of processed image
-        returnBase64: false,        // Return file path
+        returnBase64: false,        // Return the image bytes
         
         // NEW PARAMETERS - Image processing options
         angle: 45,                  // Rotate 45 degrees
@@ -34,9 +35,10 @@ rembg({
     },
     onDownloadProgress,
     onUploadProgress
-}).then(({ outputImagePath, cleanup }) => {
+}).then(({ image, format }) => {
+    writeFileSync(`mask.${format}`, image);
     console.log(`✅🎉 Mask generated successfully!`);
-    console.log(`📁 Mask saved to: ${outputImagePath}`);
+    console.log(`📁 Mask saved to: mask.${format}`);
     console.log(`🔄 Parameters used:`);
     console.log(`   - Size: 512x512 (exact resize)`);
     console.log(`   - Format: PNG`);
@@ -44,13 +46,6 @@ rembg({
     console.log(`   - Expand: true (padding added)`);
     console.log(`   - Return type: mask (alpha matte)`);
     console.log(`   - Note: bg_color ignored when generating mask`);
-    
-    // Clean up the temporary file after 3 seconds
-    setTimeout(() => {
-        cleanup();
-        console.log('🧹 Temporary file cleaned up');
-    }, 3000);
-    
 }).catch(error => {
     console.error('❌ Error generating mask:', error);
 });

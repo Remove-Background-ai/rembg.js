@@ -1,6 +1,6 @@
 import { rembg } from '../dist/index.js';
 import dotenv from 'dotenv';
-import { readFileSync } from 'fs';
+import { readFileSync, writeFileSync } from 'fs';
 
 // Load environment variables from .env file
 dotenv.config();
@@ -18,10 +18,10 @@ rembg({
     inputImage: imageBuffer,
     onDownloadProgress,
     onUploadProgress
-}).then(({ outputImagePath, cleanup }) => {
-    console.log(`✅🎉 background removed and saved under path=${outputImagePath}`);
-    // if called, it will cleanup your removed background image
-    // cleanup();
+}).then(({ image, format }) => {
+    // The result is returned in memory: save it wherever you want.
+    writeFileSync(`result.${format}`, image);
+    console.log(`✅🎉 background removed and saved under path=result.${format}`);
 }).catch(error => {
     console.error('Error removing background:', error);
 });

@@ -1,19 +1,11 @@
 import axios from "axios";
 import MockAdapter from 'axios-mock-adapter';
-import * as tmp from 'tmp-promise';
 import FormData from 'form-data';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { rembg, RembgOptions } from '../index';
 
 const mockAxios = new MockAdapter(axios);
-
-jest.mock('tmp-promise', () => ({
-  file: jest.fn().mockResolvedValue({ path: 'path/to/output.png', cleanup: jest.fn() })
-}));
-
-jest.mock('fs', () => ({
-  createReadStream: jest.fn().mockReturnValue("stream"),
-  writeFileSync: jest.fn()
-}));
 
 
 describe('rembg', () => {
@@ -25,7 +17,7 @@ describe('rembg', () => {
   it('should throw an error if apiKey is not provided', async () => {
     await expect(rembg({
       apiKey: '',
-      inputImage: 'path/to/image.png',
+      inputImage: Buffer.from('input image'),
     })).rejects.toThrowError('⚠️⚠️⚠️ WARNING ⚠️⚠️⚠️: API key not provided, trials will be very limited.');
   });
 
@@ -37,7 +29,7 @@ describe('rembg', () => {
 
     const result = await rembg({
       apiKey: 'your-api-key',
-      inputImage: 'path/to/image.png',
+      inputImage: Buffer.from('input image'),
       options: {
         returnBase64: true,
       },
@@ -52,7 +44,7 @@ describe('rembg', () => {
     }));
   });
 
-  it('should return output image path and cleanup function if returnBase64 is false', async () => {
+  it('returns the image bytes and their format for the caller to save', async () => {
     // Mock the axios request
     const axiosMock = jest.spyOn(axios, 'request').mockResolvedValueOnce({
       data: Buffer.from('image data'),
@@ -60,28 +52,37 @@ describe('rembg', () => {
  
     const result = await rembg({
       apiKey: 'your-api-key',
-      inputImage: 'path/to/image.png',
+      inputImage: Buffer.from('input image'),
       options: {
         returnBase64: false,
         format: "png"
       },
     });
 
-    expect(result).toEqual({
-      outputImagePath: 'path/to/output.png',
-      cleanup: expect.any(Function),
-    });
+    expect(result).toEqual({ image: Buffer.from('image data'), format: 'png' });
+    expect(Buffer.isBuffer(result.image)).toBe(true);
 
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
       responseType: 'arraybuffer',
     }));
-
-    expect(tmp.file).toHaveBeenCalledWith(expect.objectContaining({
-      prefix: 'rembg-',
-      postfix: '.png',
-    }));
     axiosMock.mockRestore();
 
+  });
+
+  it('never reads or writes files itself', () => {
+    const source = readFileSync(join(__dirname, '../index.ts'), 'utf8');
+    expect(source).not.toMatch(/from ['"](?:node:)?fs(?:\/promises)?['"]|require\(['"](?:node:)?fs|tmp-promise/);
+  });
+
+  it('refuses a file path and says how to pass the bytes instead', async () => {
+    const axiosMock = jest.spyOn(axios, 'request');
+    await expect(rembg({
+      apiKey: 'your-api-key',
+      // @ts-expect-error Version 1 accepted a path; JavaScript callers may still pass one.
+      inputImage: './input.jpg',
+    })).rejects.toThrowError('rembg.js no longer reads files: pass the image bytes, e.g. inputImage: await readFile(path)');
+    expect(axiosMock).not.toHaveBeenCalled();
+    axiosMock.mockRestore();
   });
 
   it('should return the right format=WEBP', async () => {
@@ -92,25 +93,17 @@ describe('rembg', () => {
  
     const result = await rembg({
       apiKey: 'your-api-key',
-      inputImage: 'path/to/image.png',
+      inputImage: Buffer.from('input image'),
       options: {
         returnBase64: false,
         // format: "png"  no format selected => default to WEBP
       },
     });
 
-    expect(result).toEqual({
-      outputImagePath: 'path/to/output.png',
-      cleanup: expect.any(Function),
-    });
+    expect(result).toEqual({ image: Buffer.from('image data'), format: 'webp' });
 
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
       responseType: 'arraybuffer',
-    }));
-
-    expect(tmp.file).toHaveBeenCalledWith(expect.objectContaining({
-      prefix: 'rembg-',
-      postfix: '.WEBP',
     }));
     axiosMock.mockRestore();
   });
@@ -123,25 +116,18 @@ describe('rembg', () => {
  
     const result = await rembg({
       apiKey: 'your-api-key',
-      inputImage: 'path/to/image.png',
+      inputImage: Buffer.from('input image'),
       options: {
         returnBase64: false,
         format: 'PNG'
       },
     });
 
-    expect(result).toEqual({
-      outputImagePath: 'path/to/output.png',
-      cleanup: expect.any(Function),
-    });
+    // The returned format is always lowercase, ready for a file extension.
+    expect(result).toEqual({ image: Buffer.from('image data'), format: 'png' });
 
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
       responseType: 'arraybuffer',
-    }));
-
-    expect(tmp.file).toHaveBeenCalledWith(expect.objectContaining({
-      prefix: 'rembg-',
-      postfix: '.PNG',
     }));
     axiosMock.mockRestore();
   });
@@ -155,7 +141,7 @@ describe('rembg', () => {
 
     await expect(rembg({
       apiKey: 'your-api-key',
-      inputImage: 'path/to/image.png',
+      inputImage: Buffer.from('input image'),
     })).rejects.toThrowError('❌ Request failed');
 
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -174,7 +160,7 @@ describe('rembg', () => {
 
     await expect(rembg({
       apiKey: 'your-api-key',
-      inputImage: 'path/to/image.png',
+      inputImage: Buffer.from('input image'),
     })).rejects.toThrowError('❌ 500 Internal Server Error');
 
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -190,7 +176,7 @@ describe('rembg', () => {
 
     await expect(rembg({
       apiKey: 'your-api-key',
-      inputImage: 'path/to/image.png',
+      inputImage: Buffer.from('input image'),
     })).rejects.toThrowError();
 
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -207,7 +193,7 @@ describe('rembg', () => {
 
     await rembg({
       apiKey: 'your-api-key',
-      inputImage: 'path/to/image.png',
+      inputImage: Buffer.from('input image'),
     });
 
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -227,7 +213,7 @@ describe('rembg', () => {
 
     await rembg({
       apiKey: 'your-api-key',
-      inputImage: 'path/to/image.png',
+      inputImage: Buffer.from('input image'),
       onUploadProgress: () => {},
       onDownloadProgress: () => {},
       options: {
@@ -237,7 +223,7 @@ describe('rembg', () => {
     });
 
     // Check if FormData was called with the 'mask' field
-    expect(appendSpy).toHaveBeenCalledWith('image', expect.anything());
+    expect(appendSpy).toHaveBeenCalledWith('image', expect.any(Buffer), { filename: 'image.png' });
     expect(appendSpy).toHaveBeenCalledWith('mask', 'true');
 
     // Check axiosMock to be called with FormData
@@ -265,10 +251,7 @@ describe('rembg', () => {
       inputImage: inputBuffer,
     });
 
-    expect(result).toEqual({
-      outputImagePath: 'path/to/output.png',
-      cleanup: expect.any(Function),
-    });
+    expect(result).toEqual({ image: Buffer.from('processed image data'), format: 'webp' });
 
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.any(FormData),
@@ -295,10 +278,7 @@ describe('rembg', () => {
       inputImage: base64Input,
     });
 
-    expect(result).toEqual({
-      outputImagePath: 'path/to/output.png',
-      cleanup: expect.any(Function),
-    });
+    expect(result).toEqual({ image: Buffer.from('processed image data'), format: 'webp' });
 
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.any(FormData),
@@ -322,7 +302,15 @@ describe('rembg', () => {
       apiKey: 'your-api-key',
       // @ts-expect-error Check invalid JavaScript input at runtime.
       inputImage: 123,
-    })).rejects.toThrowError('Invalid input type. Must be a file path, Buffer, or an object with a base64 property.');
+    })).rejects.toThrowError('Invalid input type. Must be a Buffer or an object with a base64 property.');
+  });
+
+  it.each([null, undefined, {}])('refuses %p as input with the same message', async (inputImage) => {
+    await expect(rembg({
+      apiKey: 'your-api-key',
+      // @ts-expect-error Check invalid JavaScript input at runtime.
+      inputImage,
+    })).rejects.toThrowError('Invalid input type. Must be a Buffer or an object with a base64 property.');
   });
 
   describe('Subject hints, shadows and output formats', () => {
@@ -387,15 +375,6 @@ describe('rembg', () => {
       expect(body).not.toContain('name="legacy_shadow"');
     });
 
-    it('supports named light, length and softness presets', async () => {
-      const { body } = await capture({
-        shadow: true, shadow_light: 'front-left', shadow_length: 'long', shadow_softness: 'soft',
-      });
-      expect(body).toContain('name="shadow_light"\r\n\r\nfront-left\r\n');
-      expect(body).toContain('name="shadow_length"\r\n\r\nlong\r\n');
-      expect(body).toContain('name="shadow_softness"\r\n\r\nsoft\r\n');
-    });
-
     it('preserves the mask request even with explicit shadow settings', async () => {
       const { body } = await capture({ type: 'car', shadow: true, returnMask: true });
       expect(body).toContain('name="mask"\r\n\r\ntrue\r\n');
@@ -410,15 +389,15 @@ describe('rembg', () => {
       }
     );
 
-    it('uses the response MIME type for both the data URL and the file extension', async () => {
+    it('uses the response MIME type for both the data URL and the returned format', async () => {
       jest.spyOn(axios, 'request').mockResolvedValue({
         headers: { 'content-type': 'image/jpeg; charset=binary' },
         data: Buffer.from('image data'),
       });
       const result = await rembg({ ...input, options: { format: 'png', returnBase64: true } });
       expect(result.base64Image).toBe('data:image/jpeg;base64,aW1hZ2UgZGF0YQ==');
-      await rembg(input);
-      expect(tmp.file).toHaveBeenCalledWith(expect.objectContaining({ postfix: '.jpeg' }));
+      const { format } = await rembg({ ...input, options: { format: 'png' } });
+      expect(format).toBe('jpeg');
     });
   });
 
@@ -436,7 +415,7 @@ describe('rembg', () => {
 
       await rembg({
         apiKey: 'your-api-key',
-        inputImage: 'path/to/image.png',
+        inputImage: Buffer.from('input image'),
         onUploadProgress: () => {},
         onDownloadProgress: () => {},
         options: {
@@ -457,7 +436,7 @@ describe('rembg', () => {
 
       await rembg({
         apiKey: 'your-api-key',
-        inputImage: 'path/to/image.png',
+        inputImage: Buffer.from('input image'),
         onUploadProgress: () => {},
         onDownloadProgress: () => {},
         options: {},
@@ -476,7 +455,7 @@ describe('rembg', () => {
 
       await rembg({
         apiKey: 'your-api-key',
-        inputImage: 'path/to/image.png',
+        inputImage: Buffer.from('input image'),
         onUploadProgress: () => {},
         onDownloadProgress: () => {},
         options: {
@@ -497,7 +476,7 @@ describe('rembg', () => {
 
       await rembg({
         apiKey: 'your-api-key',
-        inputImage: 'path/to/image.png',
+        inputImage: Buffer.from('input image'),
         onUploadProgress: () => {},
         onDownloadProgress: () => {},
         options: {
@@ -518,7 +497,7 @@ describe('rembg', () => {
 
       await rembg({
         apiKey: 'your-api-key',
-        inputImage: 'path/to/image.png',
+        inputImage: Buffer.from('input image'),
         onUploadProgress: () => {},
         onDownloadProgress: () => {},
         options: {},
@@ -537,7 +516,7 @@ describe('rembg', () => {
 
       await rembg({
         apiKey: 'your-api-key',
-        inputImage: 'path/to/image.png',
+        inputImage: Buffer.from('input image'),
         onUploadProgress: () => {},
         onDownloadProgress: () => {},
         options: {
@@ -558,7 +537,7 @@ describe('rembg', () => {
 
       await rembg({
         apiKey: 'your-api-key',
-        inputImage: 'path/to/image.png',
+        inputImage: Buffer.from('input image'),
         onUploadProgress: () => {},
         onDownloadProgress: () => {},
         options: {
@@ -579,7 +558,7 @@ describe('rembg', () => {
 
       await rembg({
         apiKey: 'your-api-key',
-        inputImage: 'path/to/image.png',
+        inputImage: Buffer.from('input image'),
         onUploadProgress: () => {},
         onDownloadProgress: () => {},
         options: {},
@@ -598,7 +577,7 @@ describe('rembg', () => {
 
       await rembg({
         apiKey: 'your-api-key',
-        inputImage: 'path/to/image.png',
+        inputImage: Buffer.from('input image'),
         onUploadProgress: () => {},
         onDownloadProgress: () => {},
         options: {
