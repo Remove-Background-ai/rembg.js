@@ -61,7 +61,7 @@ Set `shadow: true` to get started. The gallery shows just a few of the possible 
   </tr>
 </table>
 
-We ran **shadowNet V5** locally on AI-generated product cutouts. All nine examples use `shadow_softness: 2.5` and `shadow_opacity: 85`.
+We ran **shadowNet V5** locally on AI-generated product cutouts. All nine examples use `shadow_softness: 0.5` and `shadow_opacity: 75`.
 
 The first column uses the settings below. Change `shadow_direction` to `150` to move the shadow to the right, or raise `shadow_elevation` to `90` for a short shadow under the product.
 
@@ -76,8 +76,8 @@ const { base64Image } = await rembg({
     shadow: true,
     shadow_direction: 30,
     shadow_elevation: 60,
-    shadow_softness: 2.5,
-    shadow_opacity: 85,
+    shadow_softness: 0.5,
+    shadow_opacity: 75,
     bg_color: '#FBE5E2', // Use #F2F4DB for the sneaker or #E0EAFF for the headphones.
     returnBase64: true,
   },
@@ -100,10 +100,10 @@ Starting with **1.5.0**, you can adjust the light and opacity independently. The
 
 | Subject | Direction | Elevation | Softness | Opacity |
 | --- | ---: | ---: | ---: | ---: |
-| Car | 90° | 85° | 5 | 80% |
-| Other subjects with `shadow: true` | 90° | 90° | 5 | 100% |
+| Car | 90° | 85° | 3 | 75% |
+| Other subjects with `shadow: true` | 90° | 90° | 3 | 90% |
 
-Use numbers without degree or percent signs.
+Softness goes from 0 (hard edges) to 6 (very soft). Opacity goes from 0 to 100: at 100 the shadow's darkest point is black. Use numbers without degree or percent signs.
 
 Non-car subjects cut off by the bottom edge of the photo get no ground shadow.
 
@@ -207,8 +207,8 @@ Only `apiKey` and `inputImage` are required. TypeScript users can import the `Re
 | `options.shadow` | Cars only | Controls whether a ground shadow is generated. Omitted — shadows are enabled for cars only. `true` — enables shadows for all supported subjects. `false` — disables shadows for all subjects. |
 | `options.shadow_direction` | 90 | Light direction in degrees from 0 to 360, counterclockwise from the right. |
 | `options.shadow_elevation` | 85 for cars, 90 otherwise | Light angle above the ground in degrees from 45 to 90. Lower light casts a longer shadow. |
-| `options.shadow_softness` | 5 | Light size from 2 to 8. Higher values give softer edges. |
-| `options.shadow_opacity` | 80 for cars, 100 otherwise | Shadow strength in percent from 0 to 160. 0 adds no shadow. |
+| `options.shadow_softness` | 3 | How soft the shadow's edges are, from 0 (hard) to 6 (soft). |
+| `options.shadow_opacity` | 75 for cars, 90 otherwise | How dark the shadow is, in percent from 0 to 100. At 100 its darkest point is black; 0 adds no shadow. |
 | `options.legacy_shadow` | `false` | Use the previous car shadow model for cars. It ignores the light settings. |
 | `options.format` | `webp` | `webp`, `png`, `jpeg` or `bmp`. Uppercase values also work. |
 | `options.returnBase64` | `false` | Return `{ base64Image }`, a Base64 data URL, instead of `{ image, format }`. |

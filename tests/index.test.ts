@@ -368,8 +368,8 @@ describe('rembg', () => {
     });
 
     it('leaves other settings to the server for partial overrides', async () => {
-      const { body } = await capture({ shadow_opacity: 125, shadow_elevation: undefined });
-      expect(body).toContain('name="shadow_opacity"\r\n\r\n125\r\n');
+      const { body } = await capture({ shadow_opacity: 70, shadow_elevation: undefined });
+      expect(body).toContain('name="shadow_opacity"\r\n\r\n70\r\n');
       expect(body).not.toContain('name="shadow"');
       expect(body).not.toContain('name="shadow_elevation"');
       expect(body).not.toContain('name="legacy_shadow"');

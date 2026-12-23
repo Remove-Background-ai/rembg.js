@@ -22,9 +22,9 @@ export type RembgOptions = {
   shadow_direction?: number;
   /** Light angle above the ground in degrees (45–90). Lower light casts a longer shadow. Defaults to 85 for cars, 90 otherwise. */
   shadow_elevation?: number;
-  /** Light size (2–8, default 5). Higher values give softer edges. */
+  /** How soft the shadow's edges are, from 0 (hard) to 6 (soft). Default 3. */
   shadow_softness?: number;
-  /** Shadow strength in percent (0–160). 0 adds no shadow. Defaults to 80 for cars, 100 otherwise. */
+  /** How dark the shadow is, in percent (0–100): at 100 its darkest point is black, 0 adds no shadow. Defaults to 75 for cars, 90 otherwise. */
   shadow_opacity?: number;
   /** Use the previous car shadow model for cars. It ignores the light settings. */
   legacy_shadow?: boolean;
@@ -67,8 +67,8 @@ export type RembgArgs = {
  * @param options.shadow - Controls whether a ground shadow is generated: omitted for cars only, true for all supported subjects, false for none.
  * @param options.shadow_direction - Light direction in degrees (0–360).
  * @param options.shadow_elevation - Light elevation in degrees (45–90).
- * @param options.shadow_softness - Light size (2–8).
- * @param options.shadow_opacity - Shadow strength in percent (0–160).
+ * @param options.shadow_softness - Edge softness, 0 (hard) to 6 (soft).
+ * @param options.shadow_opacity - Shadow darkness in percent (0–100); 100 makes its darkest point black.
  * @param options.legacy_shadow - Use the previous car shadow model for cars.
  * @param options.returnMask - If true, sends mask=true, which always returns a shadow-free alpha mask.
  * @param options.returnBase64 - If true, returns the output image as a Base64 data URL.
