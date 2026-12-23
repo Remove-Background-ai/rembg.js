@@ -226,9 +226,9 @@ describe('rembg', () => {
     expect(appendSpy).toHaveBeenCalledWith('image', expect.any(Buffer), { filename: 'image.png' });
     expect(appendSpy).toHaveBeenCalledWith('mask', 'true');
 
-    // Check axiosMock to be called with FormData
+    // The form is sent as one Buffer
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.any(FormData),
+      data: expect.any(Buffer),
     }));
 
     // Restore mocks
@@ -254,7 +254,7 @@ describe('rembg', () => {
     expect(result).toEqual({ image: Buffer.from('processed image data'), format: 'webp' });
 
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.any(FormData),
+      data: expect.any(Buffer),
     }));
 
     // Check if the FormData.append was called with the correct arguments
@@ -281,7 +281,7 @@ describe('rembg', () => {
     expect(result).toEqual({ image: Buffer.from('processed image data'), format: 'webp' });
 
     expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.any(FormData),
+      data: expect.any(Buffer),
     }));
 
     // Check if the FormData was created with the buffer from base64
@@ -321,10 +321,20 @@ describe('rembg', () => {
     async function capture(options?: RembgOptions) {
       const request = jest.spyOn(axios, 'request').mockResolvedValueOnce({ data: Buffer.from('image data') });
       const result = await rembg({ ...input, options });
-      const form = request.mock.calls[0][0].data;
-      if (!(form instanceof FormData)) throw new Error('Expected multipart form data');
-      return { result, body: form.getBuffer().toString() };
+      const { data, headers } = request.mock.calls[0][0];
+      if (!Buffer.isBuffer(data)) throw new Error('Expected the multipart body as one Buffer');
+      return { result, body: data.toString(), headers: headers as Record<string, unknown>, length: data.length };
     }
+
+    it('sends the form as one Buffer with its boundary and exact length', async () => {
+      const { body, headers, length } = await capture({ shadow: true, shadow_softness: 3 });
+      const boundary = String(headers['content-type']).match(/^multipart\/form-data; boundary=(\S+)$/)?.[1];
+      expect(boundary).toBeTruthy();
+      expect(body.startsWith(`--${boundary}\r\n`)).toBe(true);
+      expect(body.endsWith(`--${boundary}--\r\n`)).toBe(true);
+      expect(headers['Content-Length']).toBe(length);
+      expect(headers['x-api-key']).toBe('test-key');
+    });
 
     it('leaves detection and format selection to the server by default', async () => {
       const { body } = await capture();

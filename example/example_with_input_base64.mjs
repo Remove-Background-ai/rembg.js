@@ -7,8 +7,8 @@ dotenv.config();
 
 const base64Input = readFileSync('inputBase64.txt', { encoding: 'utf8' }); // or inputRawBase64.txt
 
-// API_KEY will be loaded from the .env file
-const API_KEY = process.env.API_KEY;
+// REMBG_API_KEY will be loaded from the .env file
+const API_KEY = process.env.REMBG_API_KEY;
 // log upload and download progress
 const onDownloadProgress = console.log;
 const onUploadProgress = console.log;

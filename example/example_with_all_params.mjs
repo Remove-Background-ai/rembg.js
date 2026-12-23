@@ -3,15 +3,15 @@ import { rembg } from '../dist/index.js';
 import 'dotenv/config';
 
 const { image, format } = await rembg({
-    apiKey: process.env.API_KEY,
+    apiKey: process.env.REMBG_API_KEY,
     inputImage: await readFile('./input.jpg'),
     options: {
         type: 'auto',              // Subject category; auto detects cars
         shadow: true,              // Omitted: cars only; true: all supported subjects; false: none
         shadow_direction: 120,     // Degrees from 0 to 360
         shadow_elevation: 60,      // Degrees from 45 to 90
-        shadow_softness: 4.5,      // Light size from 2 to 8
-        shadow_opacity: 70,        // Percent from 0 to 160
+        shadow_softness: 4.5,      // 0 (hard) to 6 (soft), default 3
+        shadow_opacity: 70,        // Percent from 0 to 100: at 100 the darkest point is black
         legacy_shadow: false,      // Set true to use the previous model for cars only
         format: 'PNG',             // WEBP (default), PNG, JPEG or BMP
         returnMask: false,         // true returns a mask with no shadow

@@ -60,8 +60,8 @@ export type RembgArgs = {
  * @param apiKey - The API key for rembg.com.
  * @param inputImage - The image bytes: a Buffer, or an object with a { base64: string } property.
  *                     To use a file, read it first, e.g. `await readFile('photo.jpg')`.
- * @param onUploadProgress - A callback function to handle upload progress events. Defaults to console.log.
- * @param onDownloadProgress - A callback function to handle download progress events. Defaults to console.log.
+ * @param onUploadProgress - Optional callback for upload progress events, e.g. console.log. Nothing is logged without it.
+ * @param onDownloadProgress - Optional callback for download progress events, e.g. console.log. Nothing is logged without it.
  * @param options - Optional image processing and output settings.
  * @param options.type - Specifies the subject category. Defaults to auto, which detects cars.
  * @param options.shadow - Controls whether a ground shadow is generated: omitted for cars only, true for all supported subjects, false for none.
@@ -91,8 +91,8 @@ export async function rembg({
   apiKey,
   inputImage,
   options,
-  onUploadProgress = console.log,
-  onDownloadProgress = console.log,
+  onUploadProgress,
+  onDownloadProgress,
 }: RembgArgs): Promise<RembgImage | RembgBase64Image> {
   if (!apiKey) throw new Error(' ⚠️⚠️⚠️ WARNING ⚠️⚠️⚠️: API key not provided, trials will be very limited.');
 
@@ -163,19 +163,23 @@ export async function rembg({
   const requested = format && FORMATS.some(f => f === format.toLowerCase()) ? format : undefined;
   if (requested) data.append('format', requested);
 
+  // The form goes as one Buffer, not as a stream. With axios 1.23 a streamed form, sent through a progress
+  // callback or a maxBodyLength (even Infinity), left the connection in use after the response, and a script then
+  // kept running for minutes after its last request. The image is in memory already, so nothing is lost.
+  const body = data.getBuffer();
   const config = {
     method: 'post',
-    maxBodyLength: Infinity,
     url,
     headers: {
       [API_KEY_HEADER]: apiKey,
-      ...data.getHeaders()
+      ...data.getHeaders(),
+      'Content-Length': body.length,
     },
-    data,
+    data: body,
     responseType: 'arraybuffer',
     onUploadProgress,
     onDownloadProgress
-  } as AxiosRequestConfig<FormData>;
+  } as AxiosRequestConfig<Buffer>;
   try {
     const response = await axios.request(config);
     const contentType = String(response.headers?.['content-type'] ?? '').split(';')[0].trim().toLowerCase();

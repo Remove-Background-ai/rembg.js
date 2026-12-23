@@ -18,7 +18,7 @@ const variants = [
 await mkdir(outputDir, { recursive: true });
 for (const { file, shadow, bg_color } of variants) {
     const { image } = await rembg({
-        apiKey: process.env.API_KEY,
+        apiKey: process.env.REMBG_API_KEY,
         inputImage,
         options: { type: 'car', shadow, bg_color, format: 'webp', w: 1200 },
         onUploadProgress: () => {},

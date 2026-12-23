@@ -4,8 +4,8 @@ import { readFileSync, writeFileSync } from 'fs';
 // Load environment variables from .env file
 dotenv.config();
 
-// API_KEY will be loaded from the .env file
-const API_KEY = process.env.API_KEY;
+// REMBG_API_KEY will be loaded from the .env file
+const API_KEY = process.env.REMBG_API_KEY;
 // log upload and download progress
 const onDownloadProgress = console.log;
 const onUploadProgress = console.log;

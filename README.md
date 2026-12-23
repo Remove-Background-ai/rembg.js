@@ -6,7 +6,7 @@ Remove an image background, get an alpha mask, or [add a ground shadow](#ground-
 
 ## Quick start
 
-Use Node.js 18.17.0 or later. Get an [API key](https://www.rembg.com/en/api-usage) and set the `API_KEY` environment variable on your server.
+Use Node.js 18.17.0 or later. Get an [API key](https://www.rembg.com/en/api-usage) and set the `REMBG_API_KEY` environment variable on your server.
 
 ```bash
 npm install @remove-background-ai/rembg.js
@@ -19,7 +19,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { rembg } from '@remove-background-ai/rembg.js';
 
 const { image, format } = await rembg({
-  apiKey: process.env.API_KEY,
+  apiKey: process.env.REMBG_API_KEY,
   inputImage: await readFile('./input.jpg'),
 });
 
@@ -70,7 +70,7 @@ import { readFile } from 'node:fs/promises';
 import { rembg } from '@remove-background-ai/rembg.js';
 
 const { base64Image } = await rembg({
-  apiKey: process.env.API_KEY,
+  apiKey: process.env.REMBG_API_KEY,
   inputImage: await readFile('./product.png'),
   options: {
     shadow: true,
@@ -150,7 +150,7 @@ import { readFile } from 'node:fs/promises';
 import { rembg } from '@remove-background-ai/rembg.js';
 
 const { base64Image } = await rembg({
-  apiKey: process.env.API_KEY,
+  apiKey: process.env.REMBG_API_KEY,
   inputImage: await readFile('./fiat-500.jpg'),
   options: {
     type: 'car',
@@ -166,7 +166,7 @@ const { base64Image } = await rembg({
 
 ### Run all three examples
 
-After installing the package and setting `API_KEY`, run the [comparison script](./example/example_car_shadow.mjs) from your project directory. It uses the bundled photo, makes **three API requests**, and saves the results in `./rembg-results/`. You can also pass your own photo path as the last argument.
+After installing the package and setting `REMBG_API_KEY`, run the [comparison script](./example/example_car_shadow.mjs) from your project directory. It uses the bundled photo, makes **three API requests**, and saves the results in `./rembg-results/`. You can also pass your own photo path as the last argument.
 
 ```bash
 node node_modules/@remove-background-ai/rembg.js/example/example_car_shadow.mjs
@@ -201,8 +201,8 @@ Only `apiKey` and `inputImage` are required. TypeScript users can import the `Re
 | --- | --- | --- |
 | `apiKey` | Required | RemBG API key. |
 | `inputImage` | Required | Image bytes: a `Buffer` or `{ base64: string }`. |
-| `onUploadProgress` | `console.log` | Optional callback receiving an Axios upload progress event. |
-| `onDownloadProgress` | `console.log` | Optional callback receiving an Axios download progress event. |
+| `onUploadProgress` | None | Optional callback receiving an Axios upload progress event, e.g. `console.log`. Nothing is logged without it. |
+| `onDownloadProgress` | None | Optional callback receiving an Axios download progress event, e.g. `console.log`. Nothing is logged without it. |
 | `options.type` | `auto` | Specifies the subject category: `auto`, `car`, `person`, `product` or `animal`. |
 | `options.shadow` | Cars only | Controls whether a ground shadow is generated. Omitted — shadows are enabled for cars only. `true` — enables shadows for all supported subjects. `false` — disables shadows for all subjects. |
 | `options.shadow_direction` | 90 | Light direction in degrees from 0 to 360, counterclockwise from the right. |
@@ -227,7 +227,7 @@ import { readFile } from 'node:fs/promises';
 import { rembg } from '@remove-background-ai/rembg.js';
 
 const { base64Image } = await rembg({
-  apiKey: process.env.API_KEY,
+  apiKey: process.env.REMBG_API_KEY,
   inputImage: await readFile('./input.jpg'),
   options: { returnMask: true, returnBase64: true, format: 'png', w: 800 },
 });

@@ -5,8 +5,8 @@ import { readFileSync, writeFileSync } from 'fs';
 // Load environment variables from .env file
 dotenv.config();
 
-// API_KEY will be loaded from the .env file
-const API_KEY = process.env.API_KEY;
+// REMBG_API_KEY will be loaded from the .env file
+const API_KEY = process.env.REMBG_API_KEY;
 
 // log upload and download progress
 const onDownloadProgress = console.log;
@@ -31,6 +31,7 @@ rembg({
         // NEW PARAMETERS - Image processing options
         angle: 45,                  // Rotate 45 degrees
         expand: true,               // Add padding so rotated images aren't cropped
+        // The rotation comes after the resize: rotating 512x512 by 45 degrees with padding gives about 726x726.
         // Note: bg_color is ignored when returnMask is true (as per API docs)
     },
     onDownloadProgress,
@@ -40,7 +41,7 @@ rembg({
     console.log(`✅🎉 Mask generated successfully!`);
     console.log(`📁 Mask saved to: mask.${format}`);
     console.log(`🔄 Parameters used:`);
-    console.log(`   - Size: 512x512 (exact resize)`);
+    console.log(`   - Size: 512x512 (exact resize), then about 726x726 once rotated with padding`);
     console.log(`   - Format: PNG`);
     console.log(`   - Rotation: 45 degrees`);
     console.log(`   - Expand: true (padding added)`);
